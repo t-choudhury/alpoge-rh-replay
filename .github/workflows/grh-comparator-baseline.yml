@@ -20,9 +20,15 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends bubblewrap elan time
+          sudo apt-get install -y --no-install-recommends bubblewrap zstd time
           bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev -- /usr/bin/true
-          elan toolchain install leanprover/lean4:v4.37.0-rc1
+          archive="$RUNNER_TEMP/lean-4.37.0-rc1-linux.tar.zst"
+          curl --fail --silent --show-error --location --retry 2 --max-time 360 'https://github.com/leanprover/lean4/releases/download/v4.37.0-rc1/lean-4.37.0-rc1-linux.tar.zst' --output "$archive"
+          printf '%s  %s\n' '2e1bbb832870bb81b7131cb70b13aec2cc7ed9f22e2bdbb236b86076ae20382d' "$archive" | sha256sum -c -
+          prefix="$RUNNER_TEMP/lean-pinned"
+          mkdir "$prefix"
+          tar --zstd -xf "$archive" -C "$prefix" --strip-components=1
+          echo "$prefix/bin" >> "$GITHUB_PATH"
       - name: Run stock Comparator from a clean public baseline
         shell: bash
         run: |
