@@ -1,0 +1,28 @@
+name: Ubuntu Comparator sandbox preflight
+on:
+  push:
+    branches: [verification/ubuntu-comparator-preflight]
+    paths: ['.github/workflows/ubuntu-comparator-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  namespaces:
+    if: github.repository == 't-choudhury/alpoge-rh-replay' && github.ref == 'refs/heads/verification/ubuntu-comparator-preflight'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Report capacity and test isolated namespaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -sm
+          free -h
+          df -h "$RUNNER_TEMP"
+          if ! command -v bwrap >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          bwrap --version
+          bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev -- /usr/bin/true
+          echo "Bubblewrap namespace smoke test passed; this is not a Comparator run."
