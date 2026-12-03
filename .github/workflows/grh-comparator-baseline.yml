@@ -9,7 +9,7 @@ jobs:
   comparator:
     if: github.repository == 't-choudhury/alpoge-rh-replay' && github.ref == 'refs/heads/verification/ubuntu-comparator-preflight'
     runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    timeout-minutes: 300
     env:
       BASELINE: 3c375647699e92bb3e6acb1ab90f45830f895843
       LEAN_ABORT_ON_PANIC: '1'
