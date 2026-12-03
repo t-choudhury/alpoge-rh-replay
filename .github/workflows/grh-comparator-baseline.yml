@@ -1,0 +1,45 @@
+name: GRH stock Comparator baseline
+on:
+  push:
+    branches: [verification/ubuntu-comparator-preflight]
+    paths: ['.github/workflows/grh-comparator-baseline.yml']
+permissions:
+  contents: read
+jobs:
+  comparator:
+    if: github.repository == 't-choudhury/alpoge-rh-replay' && github.ref == 'refs/heads/verification/ubuntu-comparator-preflight'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      BASELINE: 3c375647699e92bb3e6acb1ab90f45830f895843
+      LEAN_ABORT_ON_PANIC: '1'
+      LEAN_NUM_THREADS: '2'
+    steps:
+      - name: Check sandbox and install the pinned toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends bubblewrap elan time
+          bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev -- /usr/bin/true
+          elan toolchain install leanprover/lean4:v4.37.0-rc1
+      - name: Run stock Comparator from a clean public baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/grh-clean-baseline"
+          git init -q "$work"
+          git -C "$work" fetch --quiet --depth 1 https://github.com/rohanarun/alpoge-rh-replay.git "$BASELINE"
+          git -C "$work" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$work" rev-parse HEAD)" = "$BASELINE"
+          cd "$work/grh"
+          test "$(cat lean-toolchain)" = 'leanprover/lean4:v4.37.0-rc1'
+          test ! -e .lake
+          test -f lake-manifest.json
+          test -f comparator.json
+          test "$(id -u)" -ne 0
+          lean --version
+          bwrap --version
+          free -h
+          df -h .
+          /usr/bin/time -v lake comparator
