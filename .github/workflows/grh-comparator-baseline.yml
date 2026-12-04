@@ -9,7 +9,7 @@ jobs:
   comparator:
     if: github.repository == 't-choudhury/alpoge-rh-replay' && github.ref == 'refs/heads/verification/ubuntu-comparator-preflight'
     runs-on: ubuntu-22.04
-    timeout-minutes: 300
+    timeout-minutes: 360
     env:
       BASELINE: 3c375647699e92bb3e6acb1ab90f45830f895843
       LEAN_ABORT_ON_PANIC: '1'
@@ -48,4 +48,22 @@ jobs:
           bwrap --version
           free -h
           df -h .
+          # Published dependency cache only. Never restore any GRH proof build output.
+          prefix="$RUNNER_TEMP/lean-pinned"
+          mkdir .lake
+          bwrap --ro-bind / / --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp \
+            --dir /tmp/home --dev /dev --proc /proc --clearenv \
+            --ro-bind "$work/grh" "$work/grh" --ro-bind "$prefix" "$prefix" \
+            --bind "$work/grh/.lake" "$work/grh/.lake" \
+            --setenv HOME /tmp/home --setenv PATH "$prefix/bin:/usr/bin:/bin" \
+            --setenv LEAN_ABORT_ON_PANIC 1 --unshare-all --share-net --die-with-parent \
+            --new-session --chdir "$work/grh" -- /usr/bin/timeout 25m "$prefix/bin/lake" exe mathlib/cache get --repo=leanprover-community/mathlib4
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = '31ce06eaadf4a200c0e1407c5f10953cf606b8f8'
+          restored=$(find .lake/packages/mathlib/.lake/build/lib/lean/Mathlib -type f -name '*.olean' | wc -l)
+          printf 'Restored pinned Mathlib dependency artifacts: %s\n' "$restored"
+          test "$restored" -ge 5000
+          test ! -e .lake/build/lib/lean/Main.olean
+          test ! -d .lake/build/lib/lean/Lib
+          test ! -d .lake/build/lib/lean/New
+          git -C "$work" diff --exit-code HEAD --
           /usr/bin/time -v lake comparator
